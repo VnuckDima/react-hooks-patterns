@@ -167,3 +167,6 @@ button {
     padding: 16px;
   }
 }
+.button-row-spaced {
+  margin-top: 12px;
+}

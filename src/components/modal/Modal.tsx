@@ -106,8 +106,7 @@ export function Modal({ open, onOpenChange, title, description, footer, children
     }
 
     const updatePosition = () => {
-      const maxHeight = window.innerHeight - 48;
-      panel.style.maxHeight = `${Math.max(160, maxHeight)}px`;
+      panel.style.maxHeight = `${Math.max(160, window.innerHeight - 48)}px`;
     };
 
     updatePosition();

@@ -1,36 +1,39 @@
-﻿import { useEffect } from "react";
+﻿import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 
-type EventType = "mousedown" | "touchstart";
+type OutsideEvent = MouseEvent | TouchEvent;
 
 export function useOnClickOutside<T extends HTMLElement>(
   ref: RefObject<T | null>,
-  handler: (event: MouseEvent | TouchEvent) => void,
+  handler: (event: OutsideEvent) => void,
   enabled = true,
 ): void {
+  const handlerRef = useRef(handler);
+
+  useEffect(() => {
+    handlerRef.current = handler;
+  }, [handler]);
+
   useEffect(() => {
     if (!enabled) {
       return;
     }
 
-    const listener = (event: MouseEvent | TouchEvent) => {
+    const listener = (event: OutsideEvent) => {
       const target = event.target;
       const element = ref.current;
       if (!element || !(target instanceof Node) || element.contains(target)) {
         return;
       }
-      handler(event);
+      handlerRef.current(event);
     };
 
-    const events: EventType[] = ["mousedown", "touchstart"];
-    events.forEach((eventName) => {
-      document.addEventListener(eventName, listener);
-    });
+    document.addEventListener("mousedown", listener);
+    document.addEventListener("touchstart", listener);
 
     return () => {
-      events.forEach((eventName) => {
-        document.removeEventListener(eventName, listener);
-      });
+      document.removeEventListener("mousedown", listener);
+      document.removeEventListener("touchstart", listener);
     };
-  }, [ref, handler, enabled]);
+  }, [ref, enabled]);
 }

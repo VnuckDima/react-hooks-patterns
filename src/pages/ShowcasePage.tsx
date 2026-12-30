@@ -156,7 +156,7 @@ export function ShowcasePage() {
             placeholder="Start typing a city..."
           />
 
-          <div className="button-row" style={{ marginTop: "12px" }}>
+          <div className="button-row button-row-spaced">
             <button
               type="button"
               className="button button-secondary"

@@ -1,4 +1,4 @@
-﻿import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
+﻿import { forwardRef, useId, useImperativeHandle, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { useControllableState } from "../../hooks/useControllableState";
 import { useOnClickOutside } from "../../hooks/useOnClickOutside";
@@ -24,6 +24,17 @@ interface ComboboxProps {
   onValueChange?: (value: string) => void;
 }
 
+function filterOptions(options: ComboboxOption[], query: string): ComboboxOption[] {
+  const normalizedQuery = query.trim().toLowerCase();
+  if (!normalizedQuery) {
+    return options;
+  }
+  return options.filter((option) => {
+    const haystack = `${option.label} ${option.value} ${option.description ?? ""}`.toLowerCase();
+    return haystack.includes(normalizedQuery);
+  });
+}
+
 export const Combobox = forwardRef<ComboboxHandle, ComboboxProps>(function Combobox(
   { label, options, placeholder = "Search...", value, defaultValue = "", onValueChange },
   ref,
@@ -43,17 +54,13 @@ export const Combobox = forwardRef<ComboboxHandle, ComboboxProps>(function Combo
   const descriptionId = useId();
   const inputId = useId();
 
-  const filteredOptions = options.filter((option) => {
-    const query = inputValue.trim().toLowerCase();
-    if (!query) {
-      return true;
-    }
-    return (
-      option.label.toLowerCase().includes(query) ||
-      option.value.toLowerCase().includes(query) ||
-      (option.description?.toLowerCase().includes(query) ?? false)
-    );
-  });
+  const filteredOptions = filterOptions(options, inputValue);
+  const resolvedActiveIndex =
+    isOpen && filteredOptions.length > 0
+      ? activeIndex >= 0 && activeIndex < filteredOptions.length
+        ? activeIndex
+        : 0
+      : -1;
 
   useImperativeHandle(
     ref,
@@ -71,15 +78,14 @@ export const Combobox = forwardRef<ComboboxHandle, ComboboxProps>(function Combo
     [setSelectedValue],
   );
 
-  useOnClickOutside(rootRef, () => setIsOpen(false), isOpen);
-
-  useEffect(() => {
-    if (!isOpen) {
+  useOnClickOutside(
+    rootRef,
+    () => {
+      setIsOpen(false);
       setActiveIndex(-1);
-      return;
-    }
-    setActiveIndex(filteredOptions.length > 0 ? 0 : -1);
-  }, [isOpen, inputValue, filteredOptions.length]);
+    },
+    isOpen,
+  );
 
   const selectOption = (option: ComboboxOption) => {
     setSelectedValue(option.value);
@@ -91,14 +97,18 @@ export const Combobox = forwardRef<ComboboxHandle, ComboboxProps>(function Combo
 
   const moveActive = (direction: 1 | -1) => {
     if (filteredOptions.length === 0) {
+      setIsOpen(true);
+      setActiveIndex(-1);
       return;
     }
     setIsOpen(true);
     setActiveIndex((current) => {
-      if (current === -1) {
+      const currentIndex =
+        current >= 0 && current < filteredOptions.length ? current : direction === 1 ? -1 : 0;
+      if (currentIndex === -1) {
         return direction === 1 ? 0 : filteredOptions.length - 1;
       }
-      return (current + direction + filteredOptions.length) % filteredOptions.length;
+      return (currentIndex + direction + filteredOptions.length) % filteredOptions.length;
     });
   };
 
@@ -113,9 +123,9 @@ export const Combobox = forwardRef<ComboboxHandle, ComboboxProps>(function Combo
         moveActive(-1);
         break;
       case "Enter":
-        if (isOpen && activeIndex >= 0 && filteredOptions[activeIndex]) {
+        if (isOpen && resolvedActiveIndex >= 0 && filteredOptions[resolvedActiveIndex]) {
           event.preventDefault();
-          selectOption(filteredOptions[activeIndex]);
+          selectOption(filteredOptions[resolvedActiveIndex]);
         }
         break;
       case "Escape":
@@ -142,8 +152,9 @@ export const Combobox = forwardRef<ComboboxHandle, ComboboxProps>(function Combo
     }
   };
 
-  const activeOption = activeIndex >= 0 ? filteredOptions[activeIndex] : undefined;
-  const activeDescendant = activeOption ? `${listId}-option-${activeOption.value}` : undefined;
+  const activeOption = resolvedActiveIndex >= 0 ? filteredOptions[resolvedActiveIndex] : undefined;
+  const activeDescendant =
+    isOpen && activeOption ? `${listId}-option-${activeOption.value}` : undefined;
 
   return (
     <div ref={rootRef} className="combobox">
@@ -164,13 +175,20 @@ export const Combobox = forwardRef<ComboboxHandle, ComboboxProps>(function Combo
           value={inputValue}
           placeholder={placeholder}
           onChange={(event) => {
-            setInputValue(event.target.value);
+            const nextValue = event.target.value;
+            setInputValue(nextValue);
             setIsOpen(true);
+            setActiveIndex(0);
             if (selectedValue) {
               setSelectedValue("");
             }
           }}
-          onFocus={() => setIsOpen(true)}
+          onFocus={() => {
+            setIsOpen(true);
+            if (activeIndex < 0) {
+              setActiveIndex(0);
+            }
+          }}
           onKeyDown={handleKeyDown}
         />
         <button
@@ -180,7 +198,15 @@ export const Combobox = forwardRef<ComboboxHandle, ComboboxProps>(function Combo
           aria-controls={listId}
           aria-expanded={isOpen}
           onClick={() => {
-            setIsOpen((current) => !current);
+            setIsOpen((current) => {
+              const next = !current;
+              if (next) {
+                setActiveIndex((index) => (index >= 0 ? index : 0));
+              } else {
+                setActiveIndex(-1);
+              }
+              return next;
+            });
             inputRef.current?.focus();
           }}
         >
@@ -199,7 +225,7 @@ export const Combobox = forwardRef<ComboboxHandle, ComboboxProps>(function Combo
             </li>
           ) : (
             filteredOptions.map((option, index) => {
-              const isActive = index === activeIndex;
+              const isActive = index === resolvedActiveIndex;
               const isSelected = option.value === selectedValue;
               return (
                 <li

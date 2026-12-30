@@ -23,6 +23,13 @@ function useTabsContext(componentName: string): TabsContextValue {
   return context;
 }
 
+function getEnabledTabs(order: string[], tabs: Map<string, HTMLButtonElement>): string[] {
+  return order.filter((tabValue) => {
+    const element = tabs.get(tabValue);
+    return Boolean(element && !element.disabled);
+  });
+}
+
 interface TabsProps extends PropsWithChildren {
   defaultValue?: string;
   value?: string;
@@ -37,10 +44,9 @@ export function Tabs({
   onValueChange,
   orientation = "horizontal",
 }: TabsProps) {
-  const initialValue = defaultValue ?? "";
   const [selectedValue, setSelectedValue] = useControllableState({
     value,
-    defaultValue: initialValue,
+    defaultValue: defaultValue ?? "",
     onChange: onValueChange,
   });
   const baseId = useId();
@@ -53,30 +59,25 @@ export function Tabs({
       if (!orderRef.current.includes(tabValue)) {
         orderRef.current.push(tabValue);
       }
-    } else {
-      tabsRef.current.delete(tabValue);
-      orderRef.current = orderRef.current.filter((item) => item !== tabValue);
+      return;
     }
-  };
-
-  const getTabValues = () => {
-    return orderRef.current.filter((tabValue) => tabsRef.current.has(tabValue));
+    tabsRef.current.delete(tabValue);
+    orderRef.current = orderRef.current.filter((item) => item !== tabValue);
   };
 
   const focusTabByIndex = (index: number) => {
-    const values = getTabValues();
+    const values = getEnabledTabs(orderRef.current, tabsRef.current);
     if (values.length === 0) {
       return;
     }
     const normalizedIndex = (index + values.length) % values.length;
     const nextValue = values[normalizedIndex];
-    const element = tabsRef.current.get(nextValue);
-    element?.focus();
+    tabsRef.current.get(nextValue)?.focus();
     setSelectedValue(nextValue);
   };
 
   const focusTabByOffset = (currentValue: string, offset: number) => {
-    const values = getTabValues();
+    const values = getEnabledTabs(orderRef.current, tabsRef.current);
     const currentIndex = values.indexOf(currentValue);
     if (currentIndex === -1) {
       return;
@@ -85,7 +86,7 @@ export function Tabs({
   };
 
   const focusTabByEdge = (edge: "first" | "last") => {
-    const values = getTabValues();
+    const values = getEnabledTabs(orderRef.current, tabsRef.current);
     if (values.length === 0) {
       return;
     }
@@ -127,9 +128,10 @@ export function TabsList({ children, ariaLabel }: TabsListProps) {
 interface TabProps {
   value: string;
   children: ReactNode;
+  disabled?: boolean;
 }
 
-export function Tab({ value, children }: TabProps) {
+export function Tab({ value, children, disabled = false }: TabProps) {
   const {
     value: selectedValue,
     setValue,
@@ -175,9 +177,15 @@ export function Tab({ value, children }: TabProps) {
       type="button"
       aria-selected={isSelected}
       aria-controls={panelId}
+      aria-disabled={disabled || undefined}
+      disabled={disabled}
       tabIndex={isSelected ? 0 : -1}
       className={isSelected ? "tab tab-selected" : "tab"}
-      onClick={() => setValue(value)}
+      onClick={() => {
+        if (!disabled) {
+          setValue(value);
+        }
+      }}
       onKeyDown={handleKeyDown}
     >
       {children}

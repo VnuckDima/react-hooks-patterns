@@ -110,3 +110,28 @@ Newest entries at the bottom. Records what was done and why.
   fixes browser console noise without touching app logic.
 - **No-BOM hook files**: Git Bash reads shebang/command bytes directly; BOM makes
   the command name invalid. Rewrote hooks as UTF-8 without BOM.
+
+## 2026-12-30 — Session 3: refactor and small optimizations
+
+### Steps done
+
+- Refactored `Combobox` to derive active option index safely from current
+  filtered results (instead of resetting it in an effect), reducing state-sync
+  complexity and avoiding stale active-item edge cases.
+- Simplified combobox filtering with a single normalized haystack match.
+- Refactored `Tabs` to use a shared enabled-tab lookup and added disabled-tab
+  handling (`disabled` prop / `aria-disabled`) for safer keyboard navigation.
+- Optimized `useOnClickOutside` to store the handler in a ref so listeners are
+  not reattached on every render while still calling the latest handler.
+- Minor cleanup: removed inline style from showcase action row (moved to CSS),
+  small modal cleanup, and kept hook/component APIs unchanged.
+
+### Decisions
+
+- **No memoization APIs added**: avoided `useMemo`/`useCallback`/`React.memo` to
+  stay within task scope; optimization focused on reducing unnecessary effect
+  work and event-listener churn.
+- **Combobox active index derived**: keeps behavior predictable when the filtered
+  list changes (query/type/open), with less effect-driven state.
+- **Tabs disabled support**: small accessibility/robustness improvement that does
+  not change the compound API.

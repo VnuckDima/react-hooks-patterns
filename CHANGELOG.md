@@ -135,3 +135,16 @@ Newest entries at the bottom. Records what was done and why.
   list changes (query/type/open), with less effect-driven state.
 - **Tabs disabled support**: small accessibility/robustness improvement that does
   not change the compound API.
+
+## 2026-12-30 — Session 4: Netlify config fix
+
+### Steps done
+
+- Fixed Netlify deploy failure (`Invalid TOML document ...`) caused by UTF-8 BOM
+  at the start of `netlify.toml`.
+- Re-saved `netlify.toml` as UTF-8 without BOM.
+
+### Decisions
+
+- **No behavior change**: kept the same build command/publish dir/SPA redirect;
+  only removed the invisible BOM that broke TOML parsing on Netlify.
